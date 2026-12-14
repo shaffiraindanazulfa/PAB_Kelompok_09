@@ -88,12 +88,14 @@ public class HomeFragment extends Fragment {
             startActivity(intent);
         });
         rvProducts.setAdapter(productAdapter);
+        rvProducts.setNestedScrollingEnabled(false);
 
         categoryAdapter = new CategoryAdapter(categoryList, category -> {
             filterByCategory(String.valueOf(category.getId()));
         });
         rvCategories.setLayoutManager(new LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false));
         rvCategories.setAdapter(categoryAdapter);
+        rvCategories.setNestedScrollingEnabled(false);
     }
 
     private void updateProductList(List<Product> newProducts) {

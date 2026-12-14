@@ -3,13 +3,17 @@ header("Access-Control-Allow-Origin: *");
 header("Content-Type: application/json; charset=UTF-8");
 header("Access-Control-Allow-Methods: GET");
 
-require_once '../../config/database.php';
-require_once '../../helpers/response.php';
+require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../config/seed_database.php';
+require_once __DIR__ . '/../../helpers/response.php';
+
+// Auto-ensure database is seeded
+runSeedDatabase(false);
 
 $database = new Database();
 $db = $database->getConnection();
 
-$query = "SELECT p.*, c.category_name FROM products p JOIN categories c ON p.category_id = c.id ORDER BY p.id DESC";
+$query = "SELECT p.*, c.category_name FROM products p JOIN categories c ON p.category_id = c.id ORDER BY p.id ASC";
 $stmt = $db->prepare($query);
 $stmt->execute();
 
