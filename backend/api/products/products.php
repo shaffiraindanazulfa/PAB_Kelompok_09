@@ -1,26 +1,37 @@
 <?php
-header("Access-Control-Allow-Origin: *");
-header("Content-Type: application/json; charset=UTF-8");
-header("Access-Control-Allow-Methods: GET");
+// GET /api/products/products.php   (butuh token)
+// Query opsional: keyword (cari nama/deskripsi), category_id
+// Customer hanya melihat menu yang tersedia; admin melihat semua menu.
+require_once '../../helpers/bootstrap.php';
+requireMethod('GET');
 
-require_once __DIR__ . '/../../config/database.php';
-require_once __DIR__ . '/../../config/seed_database.php';
-require_once __DIR__ . '/../../helpers/response.php';
+$user = authenticate();
 
-// Auto-ensure database is seeded
-runSeedDatabase(false);
+$sql = "SELECT p.*, c.category_name
+        FROM products p JOIN categories c ON p.category_id = c.id
+        WHERE 1=1";
+$params = [];
 
-$database = new Database();
-$db = $database->getConnection();
-
-$query = "SELECT p.*, c.category_name FROM products p JOIN categories c ON p.category_id = c.id ORDER BY p.id ASC";
-$stmt = $db->prepare($query);
-$stmt->execute();
-
-$products = [];
-while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-    $products[] = $row;
+if ($user['role'] === 'customer') {
+    $sql .= " AND p.is_available = 1";
 }
 
-sendResponse(true, "Berhasil mengambil data produk", $products, 200);
-?>
+$keyword = trim($_GET['keyword'] ?? '');
+if ($keyword !== '') {
+    $sql .= " AND (p.product_name LIKE ? OR p.description LIKE ?)";
+    $params[] = "%$keyword%";
+    $params[] = "%$keyword%";
+}
+
+$categoryId = $_GET['category_id'] ?? '';
+if ($categoryId !== '' && ctype_digit((string)$categoryId)) {
+    $sql .= " AND p.category_id = ?";
+    $params[] = (int)$categoryId;
+}
+
+$sql .= " ORDER BY p.category_id, p.id";
+
+$stmt = getDb()->prepare($sql);
+$stmt->execute($params);
+
+sendResponse(true, "Berhasil mengambil data menu", array_map('formatProduct', $stmt->fetchAll()));

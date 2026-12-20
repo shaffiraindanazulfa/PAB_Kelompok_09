@@ -1,54 +1,40 @@
 <?php
-header("Access-Control-Allow-Origin: *");
-header("Content-Type: application/json; charset=UTF-8");
-header("Access-Control-Allow-Methods: GET");
-header("Access-Control-Allow-Headers: Content-Type, Access-Control-Allow-Headers, Authorization, X-Requested-With");
+// GET /api/cart/cart.php   (khusus customer)
+require_once '../../helpers/bootstrap.php';
+requireMethod('GET');
 
-require_once '../../config/database.php';
-require_once '../../helpers/auth_middleware.php';
-require_once '../../helpers/response.php';
+$user   = requireCustomer();
+$cartId = getCartId($user['id']);
 
-$user = authenticate();
-$database = new Database();
-$db = $database->getConnection();
-
-// Get cart ID for user
-$cartQuery = "SELECT id FROM carts WHERE user_id = :user_id LIMIT 1";
-$cartStmt = $db->prepare($cartQuery);
-$cartStmt->bindParam(":user_id", $user['id']);
-$cartStmt->execute();
-
-if ($cartStmt->rowCount() == 0) {
-    $createCart = "INSERT INTO carts (user_id) VALUES (:user_id)";
-    $createStmt = $db->prepare($createCart);
-    $createStmt->bindParam(":user_id", $user['id']);
-    $createStmt->execute();
-    $cartId = $db->lastInsertId();
-} else {
-    $cartRow = $cartStmt->fetch(PDO::FETCH_ASSOC);
-    $cartId = $cartRow['id'];
-}
-
-// Get cart items with product details
-$itemQuery = "SELECT ci.id as cart_item_id, ci.quantity, ci.notes, p.id as product_id, p.product_name, p.price, p.image, p.stock
-              FROM cart_items ci
-              JOIN products p ON ci.product_id = p.id
-              WHERE ci.cart_id = :cart_id";
-$itemStmt = $db->prepare($itemQuery);
-$itemStmt->bindParam(":cart_id", $cartId);
-$itemStmt->execute();
+$stmt = getDb()->prepare(
+    "SELECT ci.id AS cart_item_id, ci.quantity, ci.notes,
+            p.id AS product_id, p.product_name, p.price, p.image, p.stock, p.is_available
+     FROM cart_items ci JOIN products p ON ci.product_id = p.id
+     WHERE ci.cart_id = ?
+     ORDER BY ci.id"
+);
+$stmt->execute([$cartId]);
 
 $items = [];
-$totalPrice = 0;
-while ($row = $itemStmt->fetch(PDO::FETCH_ASSOC)) {
-    $row['subtotal'] = $row['price'] * $row['quantity'];
-    $totalPrice += $row['subtotal'];
-    $items[] = $row;
+$total = 0;
+foreach ($stmt->fetchAll() as $row) {
+    $subtotal = $row['price'] * $row['quantity'];
+    $total   += $subtotal;
+    $items[] = [
+        "cart_item_id" => (int)$row['cart_item_id'],
+        "product_id"   => (int)$row['product_id'],
+        "product_name" => $row['product_name'],
+        "price"        => (float)$row['price'],
+        "quantity"     => (int)$row['quantity'],
+        "subtotal"     => (float)$subtotal,
+        "stock"        => (int)$row['stock'],
+        "is_available" => (bool)$row['is_available'],
+        "notes"        => $row['notes'],
+        "image_url"    => imageUrl('products', $row['image']),
+    ];
 }
 
-sendResponse(true, "Berhasil mengambil data keranjang", [
-    "cart_id" => $cartId,
-    "items" => $items,
-    "total_price" => $totalPrice
-], 200);
-?>
+sendResponse(true, "Berhasil mengambil keranjang", [
+    "items"       => $items,
+    "total_price" => (float)$total,
+]);

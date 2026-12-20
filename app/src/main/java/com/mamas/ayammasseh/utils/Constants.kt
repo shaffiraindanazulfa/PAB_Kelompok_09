@@ -1,6 +1,7 @@
-package com.mamas.ayammasseh.utils;
+package com.mamas.ayammasseh.utils
 
-public class Constants {
-    // Menggunakan IP WiFi komputer: 172.16.1.10
-    public static final String BASE_URL = "http://10.104.32.92/mie_ayam_masseh_api/";
+object Constants {
+    const val BASE_URL = "http://192.168.1.153:8080/mie_ayam_masseh_api/"
+
+    const val ROLE_ADMIN = "admin"
 }

@@ -1,0 +1,5 @@
+# Supaya header Authorization (token) sampai ke PHP di Apache/Laragon
+RewriteEngine On
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1

@@ -1,42 +1,47 @@
 <?php
-header("Access-Control-Allow-Origin: *");
-header("Content-Type: application/json; charset=UTF-8");
-header("Access-Control-Allow-Methods: POST, PUT");
-header("Access-Control-Allow-Headers: Content-Type, Access-Control-Allow-Headers, Authorization, X-Requested-With");
+// PUT /api/admin/update_order_status.php?id=1   (khusus admin)
+// Body JSON: order_status
+// Perubahan yang diizinkan:
+//   diproses -> siap        (pesanan siap diambil / diantar)
+//   siap     -> selesai
+//   menunggu_pembayaran / menunggu_verifikasi / diproses -> dibatalkan (stok dikembalikan)
+// (menunggu_verifikasi -> diproses hanya lewat verify_payment.php)
+require_once '../../helpers/bootstrap.php';
+requireMethod('PUT');
 
-require_once '../../config/database.php';
-require_once '../../helpers/auth_middleware.php';
-require_once '../../helpers/response.php';
+requireAdmin();
+$orderId = getIdParam();
+$input   = getInput();
+requireFields($input, ['order_status']);
+$newStatus = $input['order_status'];
 
-$user = authenticate();
+$allowed = [
+    'menunggu_pembayaran' => ['dibatalkan'],
+    'menunggu_verifikasi' => ['dibatalkan'],
+    'diproses'            => ['siap', 'dibatalkan'],
+    'siap'                => ['selesai'],
+    'selesai'             => [],
+    'dibatalkan'          => [],
+];
 
-if (!isset($user['role']) || $user['role'] !== 'admin' ) {
-    sendResponse(false, "Akses ditolak: Hanya admin yang dapat mengubah status pesanan", null, 403);
+$db = getDb();
+$stmt = $db->prepare("SELECT order_status FROM orders WHERE id = ?");
+$stmt->execute([$orderId]);
+$order = $stmt->fetch();
+
+if (!$order) {
+    sendResponse(false, "Pesanan tidak ditemukan", null, 404);
+}
+$current = $order['order_status'];
+if (!in_array($newStatus, $allowed[$current] ?? [])) {
+    sendResponse(false, "Status '$current' tidak bisa diubah menjadi '$newStatus'", null, 409);
 }
 
-$database = new Database();
-$db = $database->getConnection();
-
-$data = json_decode(file_get_contents("php://input"));
-if (!$data) {
-    $data = (object) $_POST;
+$db->beginTransaction();
+$db->prepare("UPDATE orders SET order_status = ? WHERE id = ?")->execute([$newStatus, $orderId]);
+if ($newStatus === 'dibatalkan') {
+    restoreStock($orderId);
 }
+$db->commit();
 
-if (!empty($data->order_id) && !empty($data->order_status)) {
-    $orderId = $data->order_id;
-    $orderStatus = trim($data->order_status);
-
-    $query = "UPDATE orders SET order_status = :order_status WHERE id = :id";
-    $stmt = $db->prepare($query);
-    $stmt->bindParam(":order_status", $orderStatus);
-    $stmt->bindParam(":id", $orderId);
-
-    if ($stmt->execute()) {
-        sendResponse(true, "Status pesanan berhasil diperbarui", null, 200);
-    } else {
-        sendResponse(false, "Gagal memperbarui status pesanan", null, 500);
-    }
-} else {
-    sendResponse(false, "Parameter order_id dan order_status wajib diisi", null, 400);
-}
-?>
+sendResponse(true, "Status pesanan diperbarui", getOrderDetail($orderId));

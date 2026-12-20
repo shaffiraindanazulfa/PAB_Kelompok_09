@@ -1,13 +1,11 @@
-package com.mamas.ayammasseh;
+package com.mamas.ayammasseh
 
-import android.app.Application;
-import androidx.appcompat.app.AppCompatDelegate;
+import android.app.Application
+import com.mamas.ayammasseh.data.remote.ApiClient
 
-public class MyApplication extends Application {
-    @Override
-    public void onCreate() {
-        super.onCreate();
-        // Lock app to Light Mode for consistent food-delivery UI/UX
-        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
+class MyApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        ApiClient.init(this)
     }
 }

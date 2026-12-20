@@ -1,43 +1,39 @@
 <?php
-header("Access-Control-Allow-Origin: *");
-header("Content-Type: application/json; charset=UTF-8");
-header("Access-Control-Allow-Methods: PUT, POST");
-header("Access-Control-Allow-Headers: Content-Type, Access-Control-Allow-Headers, Authorization, X-Requested-With");
+// PUT /api/cart/update_cart.php?id=<cart_item_id>   (khusus customer)
+// Body JSON: quantity, notes (opsional)
+require_once '../../helpers/bootstrap.php';
+requireMethod('PUT');
 
-require_once '../../config/database.php';
-require_once '../../helpers/auth_middleware.php';
-require_once '../../helpers/response.php';
+$user   = requireCustomer();
+$itemId = getIdParam();
+$input  = getInput();
+requireFields($input, ['quantity']);
 
-$user = authenticate();
-$database = new Database();
-$db = $database->getConnection();
-
-$data = json_decode(file_get_contents("php://input"));
-if (!$data) {
-    $data = (object) $_POST;
+$quantity = (int)$input['quantity'];
+if ($quantity < 1) {
+    sendResponse(false, "Jumlah minimal 1, gunakan hapus item untuk menghapus", null, 422);
 }
 
-if (!empty($data->cart_item_id) && isset($data->quantity)) {
-    $cartItemId = $data->cart_item_id;
-    $quantity = $data->quantity;
-
-    if ($quantity <= 0) {
-        $query = "DELETE FROM cart_items WHERE id = :id";
-        $stmt = $db->prepare($query);
-        $stmt->bindParam(":id", $cartItemId);
-    } else {
-        $query = "UPDATE cart_items SET quantity = :quantity WHERE id = :id";
-        $stmt = $db->prepare($query);
-        $stmt->bindParam(":quantity", $quantity);
-        $stmt->bindParam(":id", $cartItemId);
-    }
-
-    if ($stmt->execute()) {
-        sendResponse(true, "Keranjang berhasil diperbarui", null, 200);
-    } else {
-        sendResponse(false, "Gagal memperbarui keranjang", null, 500);
-    }
-} else {
-    sendResponse(false, "Parameter tidak lengkap", null, 400);
+$db = getDb();
+// Pastikan item ini memang milik keranjang user yang login
+$stmt = $db->prepare(
+    "SELECT ci.id, ci.notes, p.stock
+     FROM cart_items ci
+     JOIN carts c ON ci.cart_id = c.id
+     JOIN products p ON ci.product_id = p.id
+     WHERE ci.id = ? AND c.user_id = ?"
+);
+$stmt->execute([$itemId, $user['id']]);
+$item = $stmt->fetch();
+if (!$item) {
+    sendResponse(false, "Item keranjang tidak ditemukan", null, 404);
 }
-?>
+if ($quantity > $item['stock']) {
+    sendResponse(false, "Stok tidak cukup, sisa " . $item['stock'], null, 422);
+}
+
+$notes = array_key_exists('notes', $input) ? trim((string)$input['notes']) : $item['notes'];
+$stmt = $db->prepare("UPDATE cart_items SET quantity = ?, notes = ? WHERE id = ?");
+$stmt->execute([$quantity, $notes, $itemId]);
+
+sendResponse(true, "Keranjang diperbarui");
