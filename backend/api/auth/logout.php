@@ -1,24 +1,11 @@
 <?php
-header("Access-Control-Allow-Origin: *");
-header("Content-Type: application/json; charset=UTF-8");
-header("Access-Control-Allow-Methods: POST");
-header("Access-Control-Allow-Headers: Content-Type, Access-Control-Allow-Headers, Authorization, X-Requested-With");
-
-require_once '../../config/database.php';
-require_once '../../helpers/auth_middleware.php';
-require_once '../../helpers/response.php';
+// POST /api/auth/logout.php   (butuh token)
+require_once '../../helpers/bootstrap.php';
+requireMethod('POST');
 
 $user = authenticate();
-$database = new Database();
-$db = $database->getConnection();
 
-$query = "UPDATE users SET api_token = NULL WHERE id = :id";
-$stmt = $db->prepare($query);
-$stmt->bindParam(":id", $user['id']);
+$stmt = getDb()->prepare("UPDATE users SET api_token = NULL, token_expires_at = NULL WHERE id = ?");
+$stmt->execute([$user['id']]);
 
-if ($stmt->execute()) {
-    sendResponse(true, "Logout berhasil", null, 200);
-} else {
-    sendResponse(false, "Gagal logout", null, 500);
-}
-?>
+sendResponse(true, "Logout berhasil");

@@ -1,0 +1,5 @@
+# Folder upload hanya untuk gambar, file PHP tidak boleh dijalankan
+php_flag engine off
+<FilesMatch "\.(php|phtml|php\d)$">
+    Require all denied
+</FilesMatch>

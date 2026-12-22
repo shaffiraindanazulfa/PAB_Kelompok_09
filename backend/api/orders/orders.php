@@ -1,26 +1,25 @@
 <?php
-header("Access-Control-Allow-Origin: *");
-header("Content-Type: application/json; charset=UTF-8");
-header("Access-Control-Allow-Methods: GET");
-header("Access-Control-Allow-Headers: Content-Type, Access-Control-Allow-Headers, Authorization, X-Requested-With");
+// GET /api/orders/orders.php   (khusus customer)
+// Riwayat pesanan milik customer yang login. Query opsional: status
+require_once '../../helpers/bootstrap.php';
+requireMethod('GET');
 
-require_once '../../config/database.php';
-require_once '../../helpers/auth_middleware.php';
-require_once '../../helpers/response.php';
+$user = requireCustomer();
 
-$user = authenticate();
-$database = new Database();
-$db = $database->getConnection();
+$sql = "SELECT o.*, pay.payment_status,
+               (SELECT SUM(quantity) FROM order_items WHERE order_id = o.id) AS item_count
+        FROM orders o
+        LEFT JOIN payments pay ON pay.order_id = o.id
+        WHERE o.user_id = ?";
+$params = [$user['id']];
 
-$query = "SELECT * FROM orders WHERE user_id = :user_id ORDER BY id DESC";
-$stmt = $db->prepare($query);
-$stmt->bindParam(":user_id", $user['id']);
-$stmt->execute();
-
-$orders = [];
-while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-    $orders[] = $row;
+if (!empty($_GET['status'])) {
+    $sql .= " AND o.order_status = ?";
+    $params[] = $_GET['status'];
 }
+$sql .= " ORDER BY o.id DESC";
 
-sendResponse(true, "Berhasil mengambil riwayat pesanan", $orders, 200);
-?>
+$stmt = getDb()->prepare($sql);
+$stmt->execute($params);
+
+sendResponse(true, "Berhasil mengambil riwayat pesanan", array_map('formatOrder', $stmt->fetchAll()));

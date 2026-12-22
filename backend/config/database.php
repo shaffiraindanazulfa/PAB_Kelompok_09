@@ -1,22 +1,29 @@
 <?php
-class Database {
-    private $host = "localhost";
-    private $db_name = "mie_ayam_masseh";
-    private $username = "root";
-    private $password = "";
-    public $conn;
+// Sesuaikan dengan pengaturan MySQL di Laragon
+define('DB_HOST', 'localhost');
+define('DB_NAME', 'mie_ayam_masseh');
+define('DB_USER', 'root');
+define('DB_PASS', '');
 
-    public function getConnection() {
-        $this->conn = null;
+// Lama token login berlaku (hari)
+define('TOKEN_LIFETIME_DAYS', 7);
+
+function getDb() {
+    static $db = null;   // koneksi dibuat sekali per request
+    if ($db === null) {
         try {
-            $this->conn = new PDO("mysql:host=" . $this->host . ";dbname=" . $this->db_name, $this->username, $this->password);
-            $this->conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-            $this->conn->exec("set names utf8");
-        } catch(PDOException $exception) {
-            echo json_encode(["status" => false, "message" => "Connection error: " . $exception->getMessage()]);
-            exit();
+            $db = new PDO(
+                "mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";charset=utf8mb4",
+                DB_USER,
+                DB_PASS,
+                [
+                    PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                ]
+            );
+        } catch (PDOException $e) {
+            sendResponse(false, "Koneksi database gagal", null, 500);
         }
-        return $this->conn;
     }
+    return $db;
 }
-?>

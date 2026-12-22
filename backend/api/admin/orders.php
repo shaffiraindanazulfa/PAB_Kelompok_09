@@ -1,39 +1,32 @@
 <?php
-header("Access-Control-Allow-Origin: *");
-header("Content-Type: application/json; charset=UTF-8");
-header("Access-Control-Allow-Methods: GET");
-header("Access-Control-Allow-Headers: Content-Type, Access-Control-Allow-Headers, Authorization, X-Requested-With");
+// GET /api/admin/orders.php   (khusus admin)
+// Query opsional: status (contoh: menunggu_verifikasi), keyword (no. pesanan / nama customer)
+require_once '../../helpers/bootstrap.php';
+requireMethod('GET');
 
-require_once '../../config/database.php';
-require_once '../../helpers/auth_middleware.php';
-require_once '../../helpers/response.php';
+requireAdmin();
 
-$user = authenticate();
+$sql = "SELECT o.*, u.name AS customer_name, u.phone AS customer_phone, pay.payment_status,
+               (SELECT SUM(quantity) FROM order_items WHERE order_id = o.id) AS item_count
+        FROM orders o
+        JOIN users u ON o.user_id = u.id
+        LEFT JOIN payments pay ON pay.order_id = o.id
+        WHERE 1=1";
+$params = [];
 
-if (!isset($user['role']) || $user['role'] !== 'admin') {
-    sendResponse(false, "Akses ditolak: Hanya admin yang dapat melihat semua pesanan", null, 403);
+if (!empty($_GET['status'])) {
+    $sql .= " AND o.order_status = ?";
+    $params[] = $_GET['status'];
 }
-
-$database = new Database();
-$db = $database->getConnection();
-
-$query = "SELECT o.*, u.name as customer_name, u.phone as customer_phone
-          FROM orders o
-          JOIN users u ON o.user_id = u.id
-          ORDER BY o.id DESC";
-$stmt = $db->prepare($query);
-$stmt->execute();
-
-$orders = [];
-while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-    $itemQuery = "SELECT * FROM order_items WHERE order_id = :order_id";
-    $itemStmt = $db->prepare($itemQuery);
-    $itemStmt->bindParam(":order_id", $row['id']);
-    $itemStmt->execute();
-    $row['items'] = $itemStmt->fetchAll(PDO::FETCH_ASSOC);
-
-    $orders[] = $row;
+$keyword = trim($_GET['keyword'] ?? '');
+if ($keyword !== '') {
+    $sql .= " AND (o.order_number LIKE ? OR u.name LIKE ?)";
+    $params[] = "%$keyword%";
+    $params[] = "%$keyword%";
 }
+$sql .= " ORDER BY o.id DESC";
 
-sendResponse(true, "Berhasil mengambil semua pesanan untuk admin", $orders, 200);
-?>
+$stmt = getDb()->prepare($sql);
+$stmt->execute($params);
+
+sendResponse(true, "Berhasil mengambil daftar pesanan", array_map('formatOrder', $stmt->fetchAll()));

@@ -1,26 +1,16 @@
 <?php
-header("Access-Control-Allow-Origin: *");
-header("Content-Type: application/json; charset=UTF-8");
-header("Access-Control-Allow-Methods: GET");
+// GET /api/products/categories.php   (butuh token)
+// product_count = jumlah menu di kategori tersebut
+require_once '../../helpers/bootstrap.php';
+requireMethod('GET');
 
-require_once __DIR__ . '/../../config/database.php';
-require_once __DIR__ . '/../../config/seed_database.php';
-require_once __DIR__ . '/../../helpers/response.php';
+authenticate();
 
-// Auto-ensure database is seeded
-runSeedDatabase(false);
+$stmt = getDb()->query(
+    "SELECT c.*, COUNT(p.id) AS product_count
+     FROM categories c LEFT JOIN products p ON p.category_id = c.id
+     GROUP BY c.id
+     ORDER BY c.id"
+);
 
-$database = new Database();
-$db = $database->getConnection();
-
-$query = "SELECT * FROM categories ORDER BY id ASC";
-$stmt = $db->prepare($query);
-$stmt->execute();
-
-$categories = [];
-while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-    $categories[] = $row;
-}
-
-sendResponse(true, "Berhasil mengambil data kategori", $categories, 200);
-?>
+sendResponse(true, "Berhasil mengambil data kategori", array_map('formatCategory', $stmt->fetchAll()));

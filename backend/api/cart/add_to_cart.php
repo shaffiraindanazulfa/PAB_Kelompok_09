@@ -1,62 +1,44 @@
 <?php
-header("Access-Control-Allow-Origin: *");
-header("Content-Type: application/json; charset=UTF-8");
-header("Access-Control-Allow-Methods: POST");
-header("Access-Control-Allow-Headers: Content-Type, Access-Control-Allow-Headers, Authorization, X-Requested-With");
+// POST /api/cart/add_to_cart.php   (khusus customer)
+// Body JSON: product_id, quantity, notes (opsional)
+// Kalau menu sudah ada di keranjang, jumlahnya ditambahkan.
+require_once '../../helpers/bootstrap.php';
+requireMethod('POST');
 
-require_once '../../config/database.php';
-require_once '../../helpers/auth_middleware.php';
-require_once '../../helpers/response.php';
+$user  = requireCustomer();
+$input = getInput();
+requireFields($input, ['product_id', 'quantity']);
 
-$user = authenticate();
-$database = new Database();
-$db = $database->getConnection();
-
-$data = json_decode(file_get_contents("php://input"));
-if (!$data) {
-    $data = (object) $_POST;
+$quantity = (int)$input['quantity'];
+if ($quantity < 1) {
+    sendResponse(false, "Jumlah minimal 1", null, 422);
 }
 
-if (!empty($data->product_id) && !empty($data->quantity)) {
-    $productId = $data->product_id;
-    $quantity = $data->quantity;
-    $notes = isset($data->notes) ? trim($data->notes) : '';
+$db = getDb();
+$stmt = $db->prepare("SELECT * FROM products WHERE id = ?");
+$stmt->execute([(int)$input['product_id']]);
+$product = $stmt->fetch();
+if (!$product || !$product['is_available']) {
+    sendResponse(false, "Menu tidak tersedia", null, 404);
+}
 
-    $cartQuery = "SELECT id FROM carts WHERE user_id = :user_id LIMIT 1";
-    $cartStmt = $db->prepare($cartQuery);
-    $cartStmt->bindParam(":user_id", $user['id']);
-    $cartStmt->execute();
-    $cartRow = $cartStmt->fetch(PDO::FETCH_ASSOC);
-    $cartId = $cartRow['id'];
+$cartId = getCartId($user['id']);
+$stmt = $db->prepare("SELECT id, quantity FROM cart_items WHERE cart_id = ? AND product_id = ?");
+$stmt->execute([$cartId, $product['id']]);
+$existing = $stmt->fetch();
 
-    $checkQuery = "SELECT id, quantity FROM cart_items WHERE cart_id = :cart_id AND product_id = :product_id LIMIT 1";
-    $checkStmt = $db->prepare($checkQuery);
-    $checkStmt->bindParam(":cart_id", $cartId);
-    $checkStmt->bindParam(":product_id", $productId);
-    $checkStmt->execute();
+$newQty = $quantity + ($existing ? (int)$existing['quantity'] : 0);
+if ($newQty > $product['stock']) {
+    sendResponse(false, "Stok tidak cukup, sisa " . $product['stock'], null, 422);
+}
 
-    if ($checkStmt->rowCount() > 0) {
-        $existing = $checkStmt->fetch(PDO::FETCH_ASSOC);
-        $newQty = $existing['quantity'] + $quantity;
-
-        $updateQuery = "UPDATE cart_items SET quantity = :quantity, notes = :notes WHERE id = :id";
-        $updateStmt = $db->prepare($updateQuery);
-        $updateStmt->bindParam(":quantity", $newQty);
-        $updateStmt->bindParam(":notes", $notes);
-        $updateStmt->bindParam(":id", $existing['id']);
-        $updateStmt->execute();
-    } else {
-        $insertQuery = "INSERT INTO cart_items (cart_id, product_id, quantity, notes) VALUES (:cart_id, :product_id, :quantity, :notes)";
-        $insertStmt = $db->prepare($insertQuery);
-        $insertStmt->bindParam(":cart_id", $cartId);
-        $insertStmt->bindParam(":product_id", $productId);
-        $insertStmt->bindParam(":quantity", $quantity);
-        $insertStmt->bindParam(":notes", $notes);
-        $insertStmt->execute();
-    }
-
-    sendResponse(true, "Produk berhasil ditambahkan ke keranjang", null, 200);
+$notes = trim($input['notes'] ?? '');
+if ($existing) {
+    $stmt = $db->prepare("UPDATE cart_items SET quantity = ?, notes = ? WHERE id = ?");
+    $stmt->execute([$newQty, $notes, $existing['id']]);
 } else {
-    sendResponse(false, "Data produk atau jumlah tidak valid", null, 400);
+    $stmt = $db->prepare("INSERT INTO cart_items (cart_id, product_id, quantity, notes) VALUES (?, ?, ?, ?)");
+    $stmt->execute([$cartId, $product['id'], $newQty, $notes]);
 }
-?>
+
+sendResponse(true, "Menu ditambahkan ke keranjang", ["quantity" => $newQty], 201);
