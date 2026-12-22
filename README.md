@@ -6,7 +6,6 @@ dengan REST API PHP + MySQL.
 ```
 app/       aplikasi Android (buka folder utama ini di Android Studio)
 backend/   REST API, file SQL, dokumentasi Postman
-docs/      panduan kode
 ```
 
 ## Menjalankan
