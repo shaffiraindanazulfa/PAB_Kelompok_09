@@ -177,21 +177,20 @@ INSERT INTO categories (id, category_name, description) VALUES
 (2, 'Sate, Gorengan & Pangsit', 'Aneka sate, gorengan, dan pangsit rebus'),
 (3, 'Minuman', 'Minuman segar es dan hangat');
 
--- image dibiarkan NULL: aplikasi menampilkan gambar placeholder.
--- Foto asli bisa diunggah admin lewat fitur Edit Menu.
+-- Foto menu disimpan di folder uploads/products/
 INSERT INTO products (id, category_id, product_name, description, price, image, stock, is_available) VALUES
-(1,  1, 'Mie Ayam',          'Mie ayam dengan bumbu khas Masseh',                 11000, NULL, 50, 1),
-(2,  1, 'Mie Ayam Bakso',    'Mie ayam dengan bakso sapi',                        14000, NULL, 50, 1),
-(3,  1, 'Mie Ayam Pangsit',  'Mie ayam dengan pangsit goreng',                    13000, NULL, 50, 1),
-(4,  1, 'Mie Yamin',         'Mie yamin manis gurih',                             11000, NULL, 50, 1),
-(5,  1, 'Mie Ayam Ceker',    'Mie ayam dengan ceker empuk',                       13000, NULL, 50, 1),
-(6,  1, 'Mie Ayam Komplit',  'Mie ayam + bakso 2, pangsit 1, ceker 2',            18000, NULL, 30, 1),
-(7,  2, 'Sate Usus',         'Sate usus ayam bumbu gurih',                         3000, NULL, 40, 1),
-(8,  2, 'Aneka Gorengan',    'Gorengan hangat',                                    2000, NULL, 40, 1),
-(9,  2, 'Sate Telur Puyuh',  'Sate telur puyuh manis gurih',                       3000, NULL, 40, 1),
-(10, 2, 'Pangsit Rebus Isi 6','Pangsit rebus isi 6',                              12000, NULL, 30, 1),
-(11, 2, 'Sate Ampela',       'Sate ati ampela berbumbu',                           3000, NULL, 40, 1),
-(12, 3, 'Es Teh Manis',      'Es teh manis',                                       4000, NULL, 100, 1),
-(13, 3, 'Teh Manis Hangat',  'Teh manis hangat',                                   4000, NULL, 100, 1),
-(14, 3, 'Teh Tawar',         'Teh tawar, es atau hangat',                          3000, NULL, 100, 1),
-(15, 3, 'Jeruk Peras',       'Jeruk peras, es atau hangat',                        5000, NULL, 100, 1);
+(1,  1, 'Mie Ayam',          'Mie ayam dengan bumbu khas Masseh',                 11000, 'mie-ayam.jpg',         50, 1),
+(2,  1, 'Mie Ayam Bakso',    'Mie ayam dengan bakso sapi',                        14000, 'mie-ayam-bakso.jpg',   50, 1),
+(3,  1, 'Mie Ayam Pangsit',  'Mie ayam dengan pangsit goreng',                    13000, 'mie-ayam-pangsit.jpg', 50, 1),
+(4,  1, 'Mie Yamin',         'Mie yamin manis gurih',                             11000, 'mie-yamin.jpg',        50, 1),
+(5,  1, 'Mie Ayam Ceker',    'Mie ayam dengan ceker empuk',                       13000, 'mie-ayam-ceker.jpg',   50, 1),
+(6,  1, 'Mie Ayam Komplit',  'Mie ayam + bakso 2, pangsit 1, ceker 2',            18000, 'mie-ayam-komplit.jpg', 30, 1),
+(7,  2, 'Sate Usus',         'Sate usus ayam bumbu gurih',                         3000, 'sate-usus.jpg',        40, 1),
+(8,  2, 'Aneka Gorengan',    'Gorengan hangat',                                    2000, 'gorengan.jpg',         40, 1),
+(9,  2, 'Sate Telur Puyuh',  'Sate telur puyuh manis gurih',                       3000, 'sate-telur-puyuh.jpg', 40, 1),
+(10, 2, 'Pangsit Rebus Isi 6','Pangsit rebus isi 6',                              12000, 'pangsit-rebus.jpg',    30, 1),
+(11, 2, 'Sate Ampela',       'Sate ati ampela berbumbu',                           3000, 'sate-ampela.jpg',      40, 1),
+(12, 3, 'Es Teh Manis',      'Es teh manis',                                       4000, 'es-teh-manis.jpg',     100, 1),
+(13, 3, 'Teh Manis Hangat',  'Teh manis hangat',                                   4000, 'teh-manis-hangat.jpg', 100, 1),
+(14, 3, 'Teh Tawar',         'Teh tawar, es atau hangat',                          3000, 'teh-tawar.jpg',        100, 1),
+(15, 3, 'Jeruk Peras',       'Jeruk peras, es atau hangat',                        5000, 'jeruk-peras.jpg',      100, 1);
